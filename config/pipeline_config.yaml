@@ -1,0 +1,100 @@
+# OpenTelemetry Ingestion Pipeline Configuration
+# ================================================
+# This file defines the runtime configuration for the OTel ingestion pipeline.
+# All settings can be overridden via environment variables.
+
+# S3/Blob Storage Configuration
+storage:
+  bucket: "langfuse-events"
+  prefix: ""
+  # Path template for uploaded OTel payloads: otel/{project_id}/{date}/{uuid}.json
+  path_template: "otel/{project_id}/{year}/{month}/{day}/{hour}/{minute}/{uuid}.json"
+
+# Queue Configuration
+queue:
+  name: "otel-ingestion-queue"
+  shard_count: 1
+  retry_attempts: 6
+  backoff_type: "exponential"
+  backoff_delay_ms: 5000
+  remove_on_complete: true
+  remove_on_fail_count: 100000
+
+# Deduplication Configuration
+deduplication:
+  # Redis key TTL for trace deduplication (seconds)
+  ttl_seconds: 600
+  # Key pattern: langfuse:project:{project_id}:trace:{trace_id}:seen
+  key_prefix: "langfuse:project"
+
+# Framework Detection Priority
+# Lower number = higher priority. The first matching mapper wins.
+framework_detection:
+  mappers:
+    - name: "PythonSDKv330Override"
+      priority: 0
+      description: "Override for Python SDK <= 3.3.0 that incorrectly reports SPAN for GENERATIONs"
+    - name: "LangfuseObservationTypeDirectMapping"
+      priority: 1
+      description: "Direct mapping from langfuse.observation.type attribute"
+    - name: "OpenInference"
+      priority: 2
+      description: "OpenInference semantic conventions (openinference.span.kind)"
+    - name: "OTel_GenAI_Operation"
+      priority: 3
+      description: "OTel GenAI semantic conventions (gen_ai.operation.name)"
+    - name: "Vercel_AI_SDK_Generation"
+      priority: 4
+      description: "Vercel AI SDK generation/embedding operations with model info"
+    - name: "Vercel_AI_SDK_Span"
+      priority: 5
+      description: "Vercel AI SDK span-like operations (tools, etc.)"
+    - name: "GenAI_Tool_Call"
+      priority: 6
+      description: "GenAI tool call detection via gen_ai.tool.* attributes"
+    - name: "ModelBased"
+      priority: 7
+      description: "Fallback model-based detection (any span with model info → GENERATION)"
+  default_type: "SPAN"
+
+# ChatML Normalization Adapter Priority
+# Adapters are tried in order; first match wins.
+chatml_adapters:
+  - id: "langgraph"
+    description: "LangGraph/LangChain format (must be before OpenAI due to format overlap)"
+  - id: "aisdk"
+    description: "Vercel AI SDK v5"
+  - id: "openai"
+    description: "OpenAI Chat Completions and Responses API"
+  - id: "gemini"
+    description: "Google Gemini/VertexAI format"
+  - id: "microsoft-agent"
+    description: "Microsoft Agent Framework"
+  - id: "pydantic-ai"
+    description: "Pydantic AI framework"
+  - id: "semantic-kernel"
+    description: "Microsoft Semantic Kernel"
+  - id: "generic"
+    description: "Universal fallback adapter"
+
+# Supported Observation Types
+observation_types:
+  - SPAN
+  - GENERATION
+  - EVENT
+  - EMBEDDING
+  - AGENT
+  - TOOL
+  - CHAIN
+  - RETRIEVER
+  - GUARDRAIL
+  - EVALUATOR
+
+# Content-Type Support
+supported_content_types:
+  - "application/json"
+  - "application/x-protobuf"
+
+# Compression Support
+supported_encodings:
+  - "gzip"

@@ -1,0 +1,12 @@
+# Core dependencies (no external packages required for basic usage)
+# The pipeline is implemented using Python standard library only.
+
+# Optional: For protobuf OTel input parsing
+# opentelemetry-proto>=1.20.0
+# protobuf>=4.25.0
+
+# Optional: For running tests with pytest
+# pytest>=7.0.0
+
+# Optional: For YAML config loading
+# pyyaml>=6.0
